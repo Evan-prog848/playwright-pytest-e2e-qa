@@ -58,6 +58,7 @@ jobs:
           python -m pytest
           --browser ${{ matrix.browser }}
           --numprocesses 4
+          --reruns 1 --only-rerun "Page\.goto: Timeout"
           --html artifacts/report-${{ matrix.browser }}.html
           --junitxml artifacts/junit-${{ matrix.browser }}.xml
 
@@ -98,6 +99,7 @@ jobs:
           --device "iPhone 13"
           -m smoke
           --numprocesses 4
+          --reruns 1 --only-rerun "Page\.goto: Timeout"
           --html artifacts/report-mobile-webkit.html
           --junitxml artifacts/junit-mobile-webkit.xml
 

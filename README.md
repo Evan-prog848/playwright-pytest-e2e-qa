@@ -92,6 +92,12 @@ external site that can change without notice.
    four workers each.
 3. **Mobile**: smoke checks in WebKit emulating an iPhone 13.
 
+The target is a public site reached over the internet, and from GitHub's
+runners a page load occasionally stalls. CI therefore retries a test once, but
+only when the failure is a page-load timeout (`--only-rerun "Page\.goto:
+Timeout"`). Assertion failures and every other error fail the build on the
+first attempt, and any retry is counted under *Reruns* in the HTML report.
+
 Each job writes a pass / expected-failure / failure table to the GitHub job
 summary and uploads its HTML report, screenshots, videos and traces.
 
