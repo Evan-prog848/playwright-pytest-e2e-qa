@@ -19,6 +19,12 @@ INVENTORY_URL = re.compile(r".*/inventory\.html$")
 # reused for at most five, so long runs never hand a test an expired session.
 AUTH_STATE_MAX_AGE_SECONDS = 300
 
+# Opening a deep link such as /inventory.html goes through a client-side
+# redirect (/?/inventory.html) on the external site. It is usually instant but
+# occasionally takes several seconds, so waiting for the first render gets more
+# room than an ordinary assertion.
+PAGE_READY_TIMEOUT_MS = 15_000
+
 
 @pytest.fixture(scope="session", autouse=True)
 def test_id_attribute(playwright: Playwright) -> None:
@@ -55,7 +61,7 @@ class SavedSignIn:
             try:
                 page = context.new_page()
                 LoginPage(page, self._app_url).open().login(STANDARD_USER, PASSWORD)
-                expect(page).to_have_url(INVENTORY_URL)
+                expect(page).to_have_url(INVENTORY_URL, timeout=PAGE_READY_TIMEOUT_MS)
                 context.storage_state(path=self._file)
             finally:
                 context.close()
@@ -84,7 +90,7 @@ def inventory_page(new_context, saved_sign_in: SavedSignIn, app_url: str):
     """
     context = new_context(storage_state=saved_sign_in.storage_state())
     inventory = InventoryPage(context.new_page(), app_url).open()
-    expect(inventory.title).to_have_text("Products")
+    expect(inventory.title).to_have_text("Products", timeout=PAGE_READY_TIMEOUT_MS)
     return inventory
 
 
@@ -95,7 +101,7 @@ def login_as(page: Page, app_url: str) -> Callable[[str], InventoryPage]:
     def _login(username: str) -> InventoryPage:
         LoginPage(page, app_url).open().login(username, PASSWORD)
         inventory = InventoryPage(page, app_url)
-        expect(inventory.title).to_have_text("Products")
+        expect(inventory.title).to_have_text("Products", timeout=PAGE_READY_TIMEOUT_MS)
         return inventory
 
     return _login

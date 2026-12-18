@@ -1,4 +1,5 @@
 from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from pages.base_page import BasePage
 
@@ -53,6 +54,19 @@ class InventoryPage(BasePage):
     def open_cart(self) -> None:
         self.cart_link.click()
 
+    def open_menu(self) -> None:
+        # In CI, WebKit on Linux sometimes drops the first click on the menu
+        # button because the page has rendered before the menu's click handler
+        # is attached. Click again only if the menu has not opened.
+        for _ in range(3):
+            self.menu_button.click()
+            try:
+                self.logout_link.wait_for(state="visible", timeout=2_000)
+                return
+            except PlaywrightTimeoutError:
+                continue
+        expect(self.logout_link).to_be_visible()
+
     def logout(self) -> None:
-        self.menu_button.click()
+        self.open_menu()
         self.logout_link.click()
