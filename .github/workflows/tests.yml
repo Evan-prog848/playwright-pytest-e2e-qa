@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly run: the target is an external site that can change without notice.
+    - cron: "0 6 * * 1"
 
 permissions:
   contents: read
@@ -14,14 +17,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ruff==0.17.8
+      - run: ruff check .
+      - run: ruff format --check .
+
+  desktop:
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -42,13 +57,62 @@ jobs:
         run: >-
           python -m pytest
           --browser ${{ matrix.browser }}
+          --numprocesses 4
           --html artifacts/report-${{ matrix.browser }}.html
+          --junitxml artifacts/junit-${{ matrix.browser }}.xml
+
+      - name: Write job summary
+        if: always()
+        run: >-
+          python scripts/junit_summary.py
+          artifacts/junit-${{ matrix.browser }}.xml
+          "Desktop ${{ matrix.browser }}"
 
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qa-evidence-${{ matrix.browser }}
+          path: |
+            artifacts/
+            test-results/
+          if-no-files-found: ignore
+
+  mobile:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m playwright install --with-deps webkit
+
+      - name: Run smoke tests on an emulated iPhone
+        run: >-
+          python -m pytest
+          --browser webkit
+          --device "iPhone 13"
+          -m smoke
+          --numprocesses 4
+          --html artifacts/report-mobile-webkit.html
+          --junitxml artifacts/junit-mobile-webkit.xml
+
+      - name: Write job summary
+        if: always()
+        run: >-
+          python scripts/junit_summary.py
+          artifacts/junit-mobile-webkit.xml
+          "Mobile WebKit (iPhone 13)"
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-evidence-mobile-webkit
           path: |
             artifacts/
             test-results/

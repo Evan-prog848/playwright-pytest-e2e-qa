@@ -1,47 +1,51 @@
 import re
 
+from playwright.sync_api import Locator, Page
+
 from pages.base_page import BasePage
+
+MONEY = re.compile(r"\$(\d+(?:\.\d{2})?)")
 
 
 class CheckoutPage(BasePage):
-    FIRST_NAME = '[data-test="firstName"]'
-    LAST_NAME = '[data-test="lastName"]'
-    POSTAL_CODE = '[data-test="postalCode"]'
-    CONTINUE_BUTTON = '[data-test="continue"]'
-    ERROR_MESSAGE = '[data-test="error"]'
-    SUBTOTAL = '[data-test="subtotal-label"]'
-    TAX = '[data-test="tax-label"]'
-    TOTAL = '[data-test="total-label"]'
-    FINISH_BUTTON = '[data-test="finish"]'
-    COMPLETE_HEADER = '[data-test="complete-header"]'
-    COMPLETE_TEXT = '[data-test="complete-text"]'
+    """Checkout step one (customer details), step two (overview) and completion."""
+
+    path = "/checkout-step-one.html"
+
+    def __init__(self, page: Page, base_url: str) -> None:
+        super().__init__(page, base_url)
+        self.first_name = page.get_by_test_id("firstName")
+        self.last_name = page.get_by_test_id("lastName")
+        self.postal_code = page.get_by_test_id("postalCode")
+        self.continue_button = page.get_by_test_id("continue")
+        self.error = page.get_by_test_id("error")
+        self.item_prices = page.get_by_test_id("inventory-item-price")
+        self.subtotal = page.get_by_test_id("subtotal-label")
+        self.tax = page.get_by_test_id("tax-label")
+        self.total = page.get_by_test_id("total-label")
+        self.finish_button = page.get_by_test_id("finish")
+        self.complete_header = page.get_by_test_id("complete-header")
+        self.complete_text = page.get_by_test_id("complete-text")
 
     def submit_customer_info(
         self, first_name: str, last_name: str, postal_code: str
     ) -> None:
-        self.page.locator(self.FIRST_NAME).fill(first_name)
-        self.page.locator(self.LAST_NAME).fill(last_name)
-        self.page.locator(self.POSTAL_CODE).fill(postal_code)
-        self.page.locator(self.CONTINUE_BUTTON).click()
-
-    def error_text(self) -> str:
-        return self.page.locator(self.ERROR_MESSAGE).inner_text()
-
-    def item_total(self) -> float:
-        return self._money_from(self.SUBTOTAL)
-
-    def tax(self) -> float:
-        return self._money_from(self.TAX)
-
-    def total(self) -> float:
-        return self._money_from(self.TOTAL)
+        self.first_name.fill(first_name)
+        self.last_name.fill(last_name)
+        self.postal_code.fill(postal_code)
+        self.continue_button.click()
 
     def finish(self) -> None:
-        self.page.locator(self.FINISH_BUTTON).click()
+        self.finish_button.click()
 
-    def _money_from(self, selector: str) -> float:
-        text = self.page.locator(selector).inner_text()
-        match = re.search(r"\$(\d+(?:\.\d{2})?)", text)
+    def amount(self, label: Locator) -> float:
+        text = label.inner_text()
+        match = MONEY.search(text)
         if not match:
-            raise AssertionError(f"No currency amount found in: {text}")
+            raise AssertionError(f"No currency amount found in: {text!r}")
         return float(match.group(1))
+
+    def listed_item_prices(self) -> list[float]:
+        return [
+            float(text.replace("$", "")) for text in self.item_prices.all_inner_texts()
+        ]

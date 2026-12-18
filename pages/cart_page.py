@@ -1,19 +1,22 @@
+from playwright.sync_api import Page
+
 from pages.base_page import BasePage
 
 
 class CartPage(BasePage):
-    ITEM_NAME = '[data-test="inventory-item-name"]'
-    CHECKOUT_BUTTON = '[data-test="checkout"]'
-    CONTINUE_SHOPPING_BUTTON = '[data-test="continue-shopping"]'
+    path = "/cart.html"
 
-    def item_names(self) -> list[str]:
-        return self.page.locator(self.ITEM_NAME).all_inner_texts()
+    def __init__(self, page: Page, base_url: str) -> None:
+        super().__init__(page, base_url)
+        self.item_names = page.get_by_test_id("inventory-item-name")
+        self.checkout_button = page.get_by_test_id("checkout")
+        self.continue_shopping_button = page.get_by_test_id("continue-shopping")
 
-    def remove_product(self, product_slug: str) -> None:
-        self.page.locator(f'[data-test="remove-{product_slug}"]').click()
+    def remove(self, product_slug: str) -> None:
+        self.page.get_by_test_id(f"remove-{product_slug}").click()
 
     def checkout(self) -> None:
-        self.page.locator(self.CHECKOUT_BUTTON).click()
+        self.checkout_button.click()
 
     def continue_shopping(self) -> None:
-        self.page.locator(self.CONTINUE_SHOPPING_BUTTON).click()
+        self.continue_shopping_button.click()

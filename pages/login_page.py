@@ -1,20 +1,19 @@
+from playwright.sync_api import Page
+
 from pages.base_page import BasePage
 
 
 class LoginPage(BasePage):
-    USERNAME = '[data-test="username"]'
-    PASSWORD = '[data-test="password"]'
-    LOGIN_BUTTON = '[data-test="login-button"]'
-    ERROR_MESSAGE = '[data-test="error"]'
+    path = "/"
 
-    def open(self) -> "LoginPage":
-        self.open_path("/")
-        return self
+    def __init__(self, page: Page, base_url: str) -> None:
+        super().__init__(page, base_url)
+        self.username = page.get_by_test_id("username")
+        self.password = page.get_by_test_id("password")
+        self.submit = page.get_by_test_id("login-button")
+        self.error = page.get_by_test_id("error")
 
     def login(self, username: str, password: str) -> None:
-        self.page.locator(self.USERNAME).fill(username)
-        self.page.locator(self.PASSWORD).fill(password)
-        self.page.locator(self.LOGIN_BUTTON).click()
-
-    def error_text(self) -> str:
-        return self.page.locator(self.ERROR_MESSAGE).inner_text()
+        self.username.fill(username)
+        self.password.fill(password)
+        self.submit.click()
